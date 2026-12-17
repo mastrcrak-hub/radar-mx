@@ -46,6 +46,9 @@ jobs:
           else
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           fi
+      - name: Generar fichas web y sitemap
+        if: steps.refresh.outputs.publish == 'true'
+        run: python scripts/build_site.py _site
       - uses: actions/upload-pages-artifact@v3
         if: steps.refresh.outputs.publish == 'true'
         with:
