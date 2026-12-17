@@ -1,27 +1,24 @@
-# RADAR MX V03 — alimentación automática
+# Radar MX: conciertos y festivales
 
-Se conserva el diseño V02 y se sustituye el catálogo ficticio por `data/events.json`, generado automáticamente.
+La página conserva el diseño de Radar. El catálogo automático lee la agenda pública
+de MusicVibe; Ticketmaster Discovery aporta cobertura adicional si se configura
+`TICKETMASTER_API_KEY` como secreto de Actions. Los destacados en
+`data/destacados.json` son una selección editorial con fechas y enlaces oficiales;
+no se presentan como resultados de una sincronización automática. No se importan
+UNAM, Cenart, convocatorias, plazas de estacionamiento ni promociones sin verificar.
 
-## Para activar datos reales
+## Probar y publicar
 
-1. Solicita una clave para **Ticketmaster Discovery API** (consulta sus términos, cuotas y permisos de uso).
-2. Sube esta carpeta a un repositorio GitHub de tu propiedad.
-3. En GitHub → Settings → Secrets and variables → Actions → New repository secret, crea `TICKETMASTER_API_KEY` y pega la clave. **Nunca la incluyas en HTML, JavaScript ni en el repositorio.**
-4. En GitHub → Actions, habilita workflows y ejecuta **Actualizar eventos CDMX** → Run workflow para probar. El proceso se programó para una ejecución diaria a las 06:15 hora de CDMX; GitHub puede retrasar tareas programadas.
-5. Habilita GitHub Pages desde la rama que contiene `index.html` en la raíz. Comprueba que se publica `data/events.json`.
+1. Aplica el cambio al repositorio existente, en la rama `main`. No crees otro repo.
+2. En Settings → Pages, en **Source**, selecciona **GitHub Actions**. Activar ese
+   modo permite publicar los datos directamente, sin crear commits automáticos.
+3. En Actions → Actualizar eventos CDMX, pulsa **Enable workflow** y luego
+   **Run workflow** una sola vez (rama `main`). Cuando termine, abre la página y
+   confirma que aparecen los conciertos y festivales. Después corre diario.
+4. Si aparece un error de configuración en esa primera ejecución, desactiva
+   el workflow antes de dejarlo programado. No cambies los avisos de otros repos.
 
-Sin clave, el proceso **falla sin sobrescribir datos**. No hay eventos inventados en la web. La sección Promos permanecerá vacía hasta integrar una fuente de descuentos con términos y vigencia verificables.
-
-## Probar localmente
-
-En la carpeta del proyecto ejecuta `python -m http.server 8000` y visita `http://localhost:8000`. Abrir `index.html` con `file://` puede bloquear `fetch` del JSON.
-
-## Alcance y límites
-
-- Primera fuente preparada: Ticketmaster Discovery API; no se afirma acceso activo hasta que proporciones la clave.
-- Filtra eventos cercanos a CDMX y excluye fechas pasadas, pero los límites geográficos son aproximados.
-- Muestra precios mínimos solo cuando la API los proporciona en MXN; no garantiza disponibilidad ni precio final con cargos.
-- Las imágenes y descripciones provienen de la API; revisa permisos de uso y atribución antes de publicar.
-- GitHub Pages no ejecuta Python: GitHub Actions genera y guarda el JSON en el repositorio.
-- No requiere cuentas, base de datos, ni claves públicas en el navegador.
-- Para una sección Promos automática real se necesita una fuente específica de promociones verificables; no se infieren descuentos a partir de precios.
+Prueba local sin cambiar el catálogo:
+`python3 scripts/sync_events.py --out /tmp/radar-preview.json`.
+Si todas las fuentes automáticas fallan, conserva la última publicación y no
+inicia un despliegue. No hacen falta credenciales nuevas para MusicVibe.

@@ -2,30 +2,55 @@ name: Actualizar eventos CDMX
 on:
   workflow_dispatch:
   schedule:
-    - cron: '15 12 * * *' # 06:15 CDMX en horario UTC-6
+    - cron: '15 12 * * *'
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 concurrency:
   group: radar-feed
   cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Sincronizar datos
+      - name: Actualizar catálogo
+        id: refresh
         env:
           TICKETMASTER_API_KEY: ${{ secrets.TICKETMASTER_API_KEY }}
-        run: python scripts/sync_events.py
-      - name: Publicar datos actualizados
+        shell: bash
         run: |
-          if ! git diff --quiet -- data/events.json; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add data/events.json
-            git commit -m 'Actualizar catálogo de eventos CDMX'
-            git push
+          mkdir -p _site/data
+          cp index.html app.js styles.css _site/
+          cp -R assets _site/
+          cp data/events.json _site/data/events.json
+          url=https://mastrcrak-hub.github.io/radar-mx/data/events.json
+          if curl -fsSL --max-time 10 "$url" -o /tmp/radar-previous.json &&
+             python -c 'import json; d=json.load(open("/tmp/radar-previous.json")); assert isinstance(d["events"], list)'; then
+            cp /tmp/radar-previous.json _site/data/events.json
           fi
+          cp _site/data/events.json /tmp/radar-baseline.json
+          python scripts/sync_events.py --out _site/data/events.json
+          if cmp -s /tmp/radar-baseline.json _site/data/events.json; then
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            echo 'Las fuentes no respondieron. El sitio publicado permanece intacto.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.refresh.outputs.publish == 'true'
+        with:
+          path: _site
+      - name: Publicar Radar
+        id: deployment
+        uses: actions/deploy-pages@v4
+        if: steps.refresh.outputs.publish == 'true'
