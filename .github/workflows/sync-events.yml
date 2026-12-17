@@ -5,17 +5,14 @@ on:
     - cron: '15 12 * * *'
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: radar-feed
   cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      publish: ${{ steps.refresh.outputs.publish }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,11 +46,36 @@ jobs:
       - name: Generar fichas web y sitemap
         if: steps.refresh.outputs.publish == 'true'
         run: python scripts/build_site.py _site
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         if: steps.refresh.outputs.publish == 'true'
         with:
           path: _site
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Confirmar que GitHub registró el paquete
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for intento in {1..12}; do
+            if curl -fsS --max-time 10 --header "Authorization: Bearer $GH_TOKEN"               "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" |
+              jq -e 'any(.artifacts[]?; .name == "github-pages" and (.expired | not))' >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'GitHub no confirmó el paquete a tiempo; se conserva la última página.'
+          exit 1
       - name: Publicar Radar
         id: deployment
         uses: actions/deploy-pages@v4
-        if: steps.refresh.outputs.publish == 'true'
